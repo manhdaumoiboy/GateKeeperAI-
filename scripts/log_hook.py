@@ -34,6 +34,10 @@ def detect_tool(data: dict) -> str:
     tool_env = os.environ.get("AI_TOOL_NAME", "").lower()
     if tool_env:
         return tool_env
+    # Kiro sends a plain-text prompt (no hook_event_name / payload shape),
+    # so it can only be identified via the explicit --tool=kiro argument
+    # handled above. Anything reaching the heuristics below is one of the
+    # JSON-payload tools.
     # Heuristics
     if "transcript_path" in data:
         return "codex"
@@ -140,6 +144,11 @@ def normalize(data: dict, tool: str) -> dict | None:
             "tool_args": data.get("toolArgs"),
         })
 
+    elif tool == "kiro":
+        base.update({
+            "prompt": data.get("prompt", "")[:1000],
+        })
+
     # Skip only true noise: no prompt AND no tool-specific payload (tool_input,
     # response_summary, tool_response, tool_args, files_context). Previously
     # this only checked `prompt`, which dropped Claude Bash/Edit events (their
@@ -163,10 +172,22 @@ def main():
     if not raw:
         sys.exit(0)
 
+    # Determine tool from CLI arg first (Kiro/others pass --tool=NAME).
+    cli_tool = ""
+    for arg in sys.argv[1:]:
+        if arg.startswith("--tool="):
+            cli_tool = arg.split("=", 1)[1].lower()
+            break
+
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        sys.exit(0)
+        # Kiro's runCommand pipes the prompt as plain text, not JSON.
+        # Wrap it so it flows through the normal normalize() path.
+        if cli_tool == "kiro":
+            data = {"prompt": raw, "hook_event_name": "UserPromptSubmit"}
+        else:
+            sys.exit(0)
 
     tool = detect_tool(data)
     entry = normalize(data, tool)

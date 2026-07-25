@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Kiro AI Usage Logger",
+  "description": "Tự động ghi lại mỗi prompt gửi cho Kiro vào .ai-log/session.jsonl để tự động submit lên server chấm điểm của BTC khi git push. Ngang hàng với hook của Claude/Cursor/Codex/Gemini/Copilot.",
+  "version": "1",
+  "when": {
+    "type": "promptSubmit"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=kiro"
+  }
+}
