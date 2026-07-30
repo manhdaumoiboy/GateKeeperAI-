@@ -295,7 +295,7 @@ function ResidentNav({
       </button>
       <button type="button" className="bottom-nav__item" onClick={onAccount}>
         <CircleUserRound size={20} />
-        <span>Tài khoản</span>
+        <span>Đổi vai trò</span>
       </button>
     </nav>
   );
@@ -335,10 +335,14 @@ export function GateKeeperApp() {
     [invites],
   );
   const scanInvite = useMemo(
-    () => invites.find((invite) => invite.status === "active") ?? initialInvites[0],
-    [invites],
+    () =>
+      scanMode === "valid"
+        ? invites.find((invite) => invite.status === "active") ?? null
+        : invites.find((invite) => invite.status === "expired") ??
+          invites.find((invite) => invite.status === "used") ??
+          null,
+    [invites, scanMode],
   );
-  const currentScanInvite = scannedInvite ?? scanInvite;
 
   useEffect(() => {
     if (!chatScrollRef.current) return;
@@ -442,6 +446,16 @@ export function GateKeeperApp() {
     setRejectReason("Khách không đúng thông tin");
   }
 
+  function exitToRoleSelection() {
+    clearPendingActions();
+    setScannedInvite(null);
+    setRole(null);
+    setAuthMode("login");
+    setScreen("role");
+    setDecision(null);
+    setDecisionSheet(null);
+  }
+
   function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!role) return;
@@ -488,7 +502,10 @@ export function GateKeeperApp() {
   }
 
   function startScan() {
-    if (isScanning) return;
+    if (isScanning || !scanInvite) {
+      if (!scanInvite) notify("Không có mã phù hợp để quét trong chế độ này");
+      return;
+    }
     setScannedInvite(scanInvite);
     setIsScanning(true);
     setDecision(null);
@@ -501,11 +518,11 @@ export function GateKeeperApp() {
   }
 
   function confirmDecision() {
-    if (!decisionSheet) return;
+    if (!decisionSheet || !scannedInvite) return;
     if (decisionSheet === "allow") {
       setInvites((current) =>
         current.map((invite) =>
-          invite.id === currentScanInvite.id
+          invite.id === scannedInvite.id
             ? { ...invite, status: "used", statusLabel: "Đã sử dụng" }
             : invite,
         ),
@@ -715,7 +732,7 @@ export function GateKeeperApp() {
                 <IconButton label="Thông báo" onClick={() => notify("Bạn chưa có thông báo mới")}>
                   <Bell size={19} />
                 </IconButton>
-                <IconButton label="Đăng xuất" onClick={resetPrototype}>
+                <IconButton label="Đăng xuất" onClick={exitToRoleSelection}>
                   <LogOut size={18} />
                 </IconButton>
               </div>
@@ -886,7 +903,7 @@ export function GateKeeperApp() {
             </div>
             <p>AI sẽ luôn yêu cầu bạn xác nhận trước khi tạo mã.</p>
           </div>
-          <ResidentNav active="chat" onNavigate={setScreen} onAccount={resetPrototype} />
+          <ResidentNav active="chat" onNavigate={setScreen} onAccount={exitToRoleSelection} />
         </div>
       );
     }
@@ -979,7 +996,7 @@ export function GateKeeperApp() {
               )}
             </div>
           </main>
-          <ResidentNav active="qr" onNavigate={setScreen} onAccount={resetPrototype} />
+          <ResidentNav active="qr" onNavigate={setScreen} onAccount={exitToRoleSelection} />
         </div>
       );
     }
@@ -1044,7 +1061,7 @@ export function GateKeeperApp() {
                 <IconButton label="Lịch sử quét" onClick={() => notify("Ca trực hôm nay: 18 lượt quét")}>
                   <History size={19} />
                 </IconButton>
-                <IconButton label="Đăng xuất" onClick={resetPrototype}>
+                <IconButton label="Đăng xuất" onClick={exitToRoleSelection}>
                   <LogOut size={18} />
                 </IconButton>
               </div>
@@ -1058,6 +1075,7 @@ export function GateKeeperApp() {
                   type="button"
                   className={scanMode === "valid" ? "is-active" : ""}
                   onClick={() => setScanMode("valid")}
+                  disabled={isScanning}
                 >
                   Mã hợp lệ
                 </button>
@@ -1065,6 +1083,7 @@ export function GateKeeperApp() {
                   type="button"
                   className={scanMode === "expired" ? "is-active" : ""}
                   onClick={() => setScanMode("expired")}
+                  disabled={isScanning}
                 >
                   Mã hết hạn
                 </button>
@@ -1079,11 +1098,23 @@ export function GateKeeperApp() {
                 <span className="corner corner--bl" />
                 <span className="corner corner--br" />
                 <div className="scan-line" />
-                <QrMark token={scanInvite.id} compact />
+                <QrMark token={scanInvite?.id ?? "GK-NO-ACTIVE"} compact />
               </div>
               <div className="camera-copy">
-                <strong>{isScanning ? "Đang xác thực mã…" : "Đưa mã QR vào giữa khung"}</strong>
-                <span>{isScanning ? "Vui lòng giữ điện thoại ổn định" : "Hệ thống sẽ tự động nhận diện"}</span>
+                <strong>
+                  {isScanning
+                    ? "Đang xác thực mã…"
+                    : scanInvite
+                      ? "Đưa mã QR vào giữa khung"
+                      : "Không có mã phù hợp"}
+                </strong>
+                <span>
+                  {isScanning
+                    ? "Vui lòng giữ điện thoại ổn định"
+                    : scanInvite
+                      ? "Hệ thống sẽ tự động nhận diện"
+                      : "Hãy đổi chế độ hoặc tạo một mã khách mới"}
+                </span>
               </div>
               <div className="camera-tools">
                 <button type="button" onClick={() => notify("Đã bật đèn flash")}>
@@ -1092,7 +1123,16 @@ export function GateKeeperApp() {
                 <button type="button" onClick={() => notify("Đã mở thư viện ảnh")}>
                   <FileImage size={20} /><span>Thư viện</span>
                 </button>
-                <button type="button" onClick={() => notify(`Nhập mã: ${scanInvite.id}`)}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    notify(
+                      scanInvite
+                        ? `Nhập mã: ${scanInvite.id}`
+                        : "Không có mã phù hợp trong chế độ này",
+                    )
+                  }
+                >
                   <KeyRound size={20} /><span>Nhập mã</span>
                 </button>
               </div>
@@ -1102,10 +1142,14 @@ export function GateKeeperApp() {
                 type="button"
                 className="scan-button"
                 onClick={startScan}
-                disabled={isScanning}
+                disabled={isScanning || !scanInvite}
               >
                 {isScanning ? <RefreshCcw size={19} className="spin" /> : <ScanLine size={20} />}
-                {isScanning ? "Đang xác thực…" : "Mô phỏng quét mã"}
+                {isScanning
+                  ? "Đang xác thực…"
+                  : scanInvite
+                    ? "Mô phỏng quét mã"
+                    : "Không có mã phù hợp"}
               </button>
               <p><ShieldCheck size={15} /> AI chỉ xác thực mã; bảo an đưa ra quyết định cuối cùng.</p>
             </div>
@@ -1115,6 +1159,26 @@ export function GateKeeperApp() {
     }
 
     if (screen === "guard-result") {
+      if (!scannedInvite) {
+        return (
+          <div className="app-screen guard-screen">
+            <PhoneHeader
+              title="Không có lượt quét"
+              subtitle="Dữ liệu quét chưa sẵn sàng"
+              onBack={() => setScreen("guard-scan")}
+            />
+            <main className="empty-state result-empty-state">
+              <span><QrCode size={28} /></span>
+              <h3>Chưa có mã nào được quét</h3>
+              <p>Quay lại màn quét và chọn một mã phù hợp để tiếp tục.</p>
+              <button type="button" className="primary-button" onClick={() => setScreen("guard-scan")}>
+                Quay lại quét mã
+              </button>
+            </main>
+          </div>
+        );
+      }
+      const currentScanInvite = scannedInvite;
       const isValid = scanMode === "valid";
       if (decision) {
         const allowed = decision === "allow";
@@ -1153,6 +1217,7 @@ export function GateKeeperApp() {
                 className="primary-button primary-button--full"
                 onClick={() => {
                   setDecision(null);
+                  setScannedInvite(null);
                   setScreen("guard-scan");
                 }}
               >
