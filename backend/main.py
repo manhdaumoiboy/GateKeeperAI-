@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -11,6 +12,8 @@ from backend.core.enums import ErrorCode
 from backend.core.exceptions import AppException
 from backend.core.responses import error_response
 from backend.models import Base
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -52,6 +55,7 @@ async def validation_exception_handler(request, exc: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request, exc: Exception):
+    logger.error(f"Lỗi hệ thống không lường trước: {exc}", exc_info=True)
     return JSONResponse(
         status_code=500,
         content=error_response(code="INTERNAL_SERVER_ERROR", message="Đã xảy ra lỗi hệ thống")
