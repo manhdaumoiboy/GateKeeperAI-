@@ -14,7 +14,7 @@ from backend.models.user import User
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> dict:
+async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     """
     Dependency to get the current authenticated user from the JWT token.
     Raises UNAUTHORIZED if token is missing, invalid, or expired, or if user no longer exists.
@@ -36,16 +36,15 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
             status_code=401
         )
         
-    return payload
+    return user
 
 
-async def get_current_resident(current_user: dict = Depends(get_current_user)) -> dict:
+async def get_current_resident(current_user: User = Depends(get_current_user)) -> User:
     """
     Dependency to get the current user and ensure they are a resident.
     Raises FORBIDDEN if the user is not a resident.
     """
-    role = current_user.get("role")
-    if role != Role.RESIDENT:
+    if current_user.role != Role.RESIDENT:
         raise AppException(
             error_code=ErrorCode.FORBIDDEN,
             message="Bạn không có quyền truy cập tài nguyên này (yêu cầu quyền Cư dân)",
@@ -54,13 +53,12 @@ async def get_current_resident(current_user: dict = Depends(get_current_user)) -
     return current_user
 
 
-async def get_current_security(current_user: dict = Depends(get_current_user)) -> dict:
+async def get_current_security(current_user: User = Depends(get_current_user)) -> User:
     """
     Dependency to get the current user and ensure they are a security guard.
     Raises FORBIDDEN if the user is not a security guard.
     """
-    role = current_user.get("role")
-    if role != Role.SECURITY:
+    if current_user.role != Role.SECURITY:
         raise AppException(
             error_code=ErrorCode.FORBIDDEN,
             message="Bạn không có quyền truy cập tài nguyên này (yêu cầu quyền Bảo an)",
