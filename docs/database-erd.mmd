@@ -1,0 +1,65 @@
+erDiagram
+    families ||--o{ family_members : "gom nhieu thanh vien"
+    users ||--o{ family_members : "thuoc nhieu nha"
+    users ||--o{ visitors : "cu dan dang ky"
+    visitors ||--o{ passes : "duoc cap QR"
+    passes ||--o{ access_logs : "duoc quet"
+    users ||--o{ access_logs : "bao an quet"
+
+    users {
+        uuid id PK
+        text email UK
+        text password_hash
+        text full_name
+        text role "resident | security"
+        text phone "BAT BUOC"
+        timestamptz created_at
+    }
+
+    families {
+        uuid id PK
+        text apartment_code UK "vd A-1203"
+        text name
+        timestamptz created_at
+    }
+
+    family_members {
+        uuid id PK
+        uuid family_id FK
+        uuid user_id FK
+        timestamptz created_at
+    }
+
+    visitors {
+        uuid id PK
+        uuid resident_id FK
+        text apartment_code
+        text name "BAT BUOC"
+        text visitor_type "BAT BUOC"
+        text phone
+        text note
+        timestamptz created_at
+    }
+
+    passes {
+        uuid id PK
+        uuid visitor_id FK
+        text token_hash UK "hash cua token QR"
+        text status "active|used|revoked"
+        timestamptz valid_from
+        timestamptz valid_until
+        int max_uses
+        int use_count
+        bool created_by_agent
+        timestamptz created_at
+    }
+
+    access_logs {
+        uuid id PK
+        uuid pass_id FK "null neu ma la"
+        uuid security_id FK
+        text scanned_token
+        text result "granted|denied"
+        text deny_reason "null khi granted"
+        timestamptz scanned_at
+    }

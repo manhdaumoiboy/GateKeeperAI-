@@ -165,13 +165,6 @@ def normalize(data: dict, tool: str) -> dict | None:
 
 
 def main():
-    # Read stdin as UTF-8 explicitly. On Windows, sys.stdin defaults to the
-    # system code page (e.g. cp1252), which corrupts non-Latin1 prompts
-    # (Vietnamese, CJK, emoji) into mojibake. The hook payload is always UTF-8.
-    raw = sys.stdin.buffer.read().decode("utf-8", errors="replace").strip()
-    if not raw:
-        sys.exit(0)
-
     # Determine tool from CLI arg first (Kiro/others pass --tool=NAME).
     cli_tool = ""
     for arg in sys.argv[1:]:
@@ -179,14 +172,25 @@ def main():
             cli_tool = arg.split("=", 1)[1].lower()
             break
 
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        # Kiro's runCommand pipes the prompt as plain text, not JSON.
-        # Wrap it so it flows through the normal normalize() path.
-        if cli_tool == "kiro":
-            data = {"prompt": raw, "hook_event_name": "UserPromptSubmit"}
-        else:
+    # Kiro's runCommand hook does NOT pipe the prompt via stdin (stdin is empty
+    # and stays open, which would hang sys.stdin.read()). It exposes the user's
+    # prompt through the USER_PROMPT environment variable. Handle it BEFORE
+    # touching stdin so we never block.
+    if cli_tool == "kiro":
+        prompt = os.environ.get("USER_PROMPT", "").strip()
+        if not prompt:
+            sys.exit(0)
+        data = {"prompt": prompt, "hook_event_name": "UserPromptSubmit"}
+    else:
+        # Read stdin as UTF-8 explicitly. On Windows, sys.stdin defaults to the
+        # system code page (e.g. cp1252), which corrupts non-Latin1 prompts
+        # (Vietnamese, CJK, emoji) into mojibake. The payload is always UTF-8.
+        raw = sys.stdin.buffer.read().decode("utf-8", errors="replace").strip()
+        if not raw:
+            sys.exit(0)
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
             sys.exit(0)
 
     tool = detect_tool(data)

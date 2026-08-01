@@ -8,6 +8,16 @@
 # Exits 0 silently if no Python is found — hooks must never block the AI tool.
 set -u
 
+# Prefer the project virtualenv if present. Hooks (pre-push, IDE) often run
+# with the system python3 on PATH, which lacks project deps like python-dotenv.
+# Without dotenv, submit_log.py can't read .env → AI_LOG_SERVER is empty → logs
+# never reach the grading server. Using .venv fixes this transparently.
+for _venv_py in ".venv/bin/python" ".venv/Scripts/python.exe"; do
+  if [ -x "$_venv_py" ]; then
+    exec "$_venv_py" "$@"
+  fi
+done
+
 if command -v python3 >/dev/null 2>&1; then
   PY=python3
 elif command -v python >/dev/null 2>&1; then
