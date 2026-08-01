@@ -1,12 +1,12 @@
 # Đặc tả Phát triển API & Database (Backend API Specs)
 **Dự án:** Gatekeeper AI
-**Tech Stack đề xuất:** Python (FastAPI) + Supabase (PostgreSQL) + LangGraph (AI Agent)
+**Tech Stack đề xuất:** Python (FastAPI) + PostgreSQL (Self-hosted trên EC2) + LangGraph (AI Agent)
 
 Tài liệu này định nghĩa cấu trúc dữ liệu và các API Core để đội Backend và AI có thể phát triển MVP Gatekeeper AI.
 
 ---
 
-## 1. Kiến trúc Database (PostgreSQL / Supabase)
+## 1. Kiến trúc Database (PostgreSQL - SQLAlchemy)
 
 Hệ thống quản lý cư dân, vé vào cửa, và nhật ký quét mã với 4 bảng chính:
 
