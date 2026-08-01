@@ -1,10 +1,15 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.core.config import settings
 from backend.core.database import engine
+from backend.core.enums import ErrorCode
+from backend.core.exceptions import AppException
+from backend.core.responses import error_response
 from backend.models import Base
 
 
@@ -30,6 +35,27 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(AppException)
+async def app_exception_handler(request, exc: AppException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_response(code=exc.error_code, message=exc.message)
+    )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content=error_response(code=ErrorCode.VALIDATION_ERROR, message="Dữ liệu đầu vào không hợp lệ")
+    )
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content=error_response(code="INTERNAL_SERVER_ERROR", message="Đã xảy ra lỗi hệ thống")
+    )
 
 @app.get("/health")
 def health_check():
