@@ -96,6 +96,12 @@ class Pass(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     visitor_id: Mapped[str] = mapped_column(ForeignKey("visitors.id"), nullable=False)
     token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False, index=True)
+    # OTP dự phòng khi khách không hiện được QR (hết pin / không có mạng).
+    # Bảo an nhập mã căn hộ + OTP. Cùng trỏ về pass này nên ăn chung
+    # use_count / valid_until với QR — không lách được giới hạn.
+    otp_hash: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    otp_failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    otp_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -119,6 +125,7 @@ class AccessLog(Base):
     pass_id: Mapped[str | None] = mapped_column(ForeignKey("passes.id"), nullable=True, index=True)
     security_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     scanned_token: Mapped[str] = mapped_column(Text, nullable=False)
+    method: Mapped[str] = mapped_column(String(10), nullable=False, default="qr")
     result: Mapped[str] = mapped_column(String(20), nullable=False)
     deny_reason: Mapped[str | None] = mapped_column(String(50), nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
@@ -127,4 +134,5 @@ class AccessLog(Base):
 
     __table_args__ = (
         CheckConstraint("result IN ('granted','denied')", name="ck_logs_result"),
+        CheckConstraint("method IN ('qr','otp')", name="ck_logs_method"),
     )

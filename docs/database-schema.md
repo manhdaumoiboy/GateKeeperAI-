@@ -157,6 +157,9 @@ erDiagram
 | `id` | UUID | PK, default gen_random_uuid() | |
 | `visitor_id` | UUID | FK→visitors, NOT NULL | Pass của khách nào |
 | `token_hash` | TEXT | UNIQUE, NOT NULL, INDEXED | **Hash (SHA-256) của token QR** |
+| `otp_hash` | TEXT | NOT NULL, INDEXED | Hash SHA-256 của OTP 6 số (dự phòng khi khách hết pin/không mạng) |
+| `otp_failed_attempts` | INT | NOT NULL, default 0 | Số lần nhập OTP sai |
+| `otp_locked_until` | TIMESTAMPTZ | NULL | Khoá tạm sau 5 lần sai (15 phút) |
 | `status` | TEXT | NOT NULL, default 'active' | 'active'\|'used'\|'revoked' |
 | `valid_from` | TIMESTAMPTZ | NOT NULL | Bắt đầu hiệu lực (mặc định now()) |
 | `valid_until` | TIMESTAMPTZ | NOT NULL | Hết hạn (mặc định now() + 1 ngày) |
@@ -165,10 +168,11 @@ erDiagram
 | `created_by_agent` | BOOL | default true | Do agent tạo |
 | `created_at` | TIMESTAMPTZ | default now() | |
 
-> **Token lưu dạng hash, không lưu thô.** Token thô chỉ tồn tại lúc tạo QR trả
-> cho cư dân. DB lưu `token_hash = SHA-256(token)`. Khi verify, bảo an quét được
-> token thô → hash lại → so với `token_hash`. Nếu DB lộ cũng không tạo được QR
-> giả. Hệ quả: không hiển thị lại QR cũ (mất thì tạo mới).
+> **Token + OTP lưu dạng hash.** Một pass = một QR token + một OTP. Cùng ăn
+> chung `use_count` và `valid_until` → không lách được giới hạn.
+> Bảo an verify bằng QR (hash token → tra `token_hash`) hoặc nhập tay
+> (mã căn hộ + OTP → tra `otp_hash` kèm `apartment_code`).
+> OTP bị khoá sau 5 lần sai liên tiếp (15 phút).
 
 ### 5. `access_logs` — Nhật ký ra vào
 
@@ -178,8 +182,9 @@ erDiagram
 | `pass_id` | UUID | FK→passes, NULL | NULL nếu quét mã lạ |
 | `security_id` | UUID | FK→users, NOT NULL | Bảo an quét |
 | `scanned_token` | TEXT | NOT NULL | Mã thực tế đã quét (kể cả sai) |
+| `method` | TEXT | NOT NULL, default 'qr' | 'qr' \| 'otp' — khách vào bằng cách nào |
 | `result` | TEXT | NOT NULL | 'granted' \| 'denied' |
-| `deny_reason` | TEXT | NULL | NULL khi granted; 'expired'\|'not_found'\|'used_up'\|'revoked' khi denied |
+| `deny_reason` | TEXT | NULL | NULL khi granted; expired/not_found/used_up/revoked/wrong_otp/otp_locked khi denied |
 | `scanned_at` | TIMESTAMPTZ | default now() | |
 
 > Ghi cả lần quét thất bại (mã không tồn tại) → phục vụ evaluation và cảnh báo.
@@ -209,12 +214,20 @@ erDiagram
 ## Logic verify (khi bảo an quét)
 
 ```
-Quét → token thô → hash → tra passes theo token_hash:
-  ├─ không tìm thấy         → denied (not_found)
+Cách 1 — Quét QR:
+  hash(token) → tra passes.token_hash
+
+Cách 2 — Nhập tay (khách hết pin / không mạng):
+  mã căn hộ + OTP → tra pass theo apartment_code + otp_hash
+    ├─ otp_locked_until > now()  → denied (otp_locked)
+    ├─ sai                       → otp_failed_attempts++ → denied (wrong_otp)
+    └─ ≥ 5 lần sai              → otp_locked_until = now()+15min → denied (otp_locked)
+
+Sau khi tìm được pass, kiểm tra chung:
   ├─ status = revoked       → denied (revoked)
   ├─ now > valid_until      → denied (expired)
   ├─ use_count >= max_uses  → denied (used_up)
-  └─ hợp lệ  → granted: use_count++ → ghi access_logs
+  └─ hợp lệ → granted: use_count++ → ghi access_logs (method='qr' hoặc 'otp')
 ```
 
 ## Quyết định thiết kế
