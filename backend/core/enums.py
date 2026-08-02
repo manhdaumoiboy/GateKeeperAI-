@@ -25,8 +25,8 @@ class AccessLogResult(str, Enum):
 
 
 class Method(str, Enum):
-    QR_SCAN = "qr_scan"
-    MANUAL_ENTRY = "manual_entry"
+    QR = "qr"
+    OTP = "otp"
 
 
 class ErrorCode(str, Enum):
@@ -38,5 +38,7 @@ class ErrorCode(str, Enum):
     PASS_EXPIRED = "PASS_EXPIRED"
     PASS_ALREADY_USED = "PASS_ALREADY_USED"
     PASS_REVOKED = "PASS_REVOKED"
+    WRONG_OTP = "WRONG_OTP"
+    OTP_LOCKED = "OTP_LOCKED"
     AI_AGENT_TIMEOUT = "AI_AGENT_TIMEOUT"
     AI_LOW_CONFIDENCE = "AI_LOW_CONFIDENCE"
