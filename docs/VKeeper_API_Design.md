@@ -53,6 +53,8 @@ Lỗi:
 | `PASS_EXPIRED` | 200* | QR hết hạn (trả 200 + result=denied để FE hiển thị màn Đỏ, không phải lỗi hệ thống) |
 | `PASS_ALREADY_USED` | 200* | QR đã dùng hết `max_uses` |
 | `PASS_REVOKED` | 200* | QR bị thu hồi |
+| `WRONG_OTP` | 200* | Mã OTP không đúng |
+| `OTP_LOCKED` | 200* | OTP bị khoá do nhập sai nhiều lần |
 | `AI_AGENT_TIMEOUT` | 504 | AI Engine không phản hồi kịp |
 | `AI_LOW_CONFIDENCE` | 200* | AI không chắc chắn, cần hỏi lại resident |
 
@@ -148,7 +150,9 @@ Response — **trường hợp đủ thông tin, đã tạo QR**:
       "valid_from": "2026-08-01T20:00:00+07:00",
       "valid_until": "2026-08-01T23:00:00+07:00",
       "status": "active"
-    }
+    },
+    "qr_token": "token_chuoi_dai_an_toan",
+    "otp_code": "123456"
   }
 }
 ```
@@ -238,14 +242,21 @@ Triển khai bằng Railway/Render cron hoặc Supabase Edge Function schedule.
 
 Tương ứng màn `security-view`. Đây là API quan trọng thứ 2 — yêu cầu tốc độ phản hồi **~1.5 giây**.
 
-### 4.1. `POST /access/verify`
-Bảo an quét QR (camera decode ra chuỗi token ở FE) hoặc nhập tay mã, gửi lên backend đối chiếu.
+### 4.1. `POST /access/verify/qr`
+Bảo an quét QR (camera decode ra chuỗi token ở FE), gửi lên backend đối chiếu.
 
 Request:
 ```json
-{ "token": "VK-8829", "gate": "Cổng chính A", "method": "qr_scan" }
+{ "token": "VK-8829", "gate": "Cổng chính A" }
 ```
-`method`: `"qr_scan" | "manual_entry"`.
+
+### 4.2. `POST /access/verify/otp`
+Bảo an nhập tay mã căn hộ và mã OTP.
+
+Request:
+```json
+{ "apartment_code": "A2-1508", "otp": "123456", "gate": "Cổng chính A" }
+```
 
 Response `200` — **luôn trả 200**, kết quả nghiệp vụ nằm trong `result`:
 ```json
@@ -272,16 +283,16 @@ Trường hợp từ chối:
   }
 }
 ```
-`deny_reason` ∈ `PASS_NOT_FOUND | PASS_EXPIRED | PASS_ALREADY_USED | PASS_REVOKED`.
+`deny_reason` ∈ `PASS_NOT_FOUND | PASS_EXPIRED | PASS_ALREADY_USED | PASS_REVOKED | WRONG_OTP | OTP_LOCKED`.
 
 **Backend logic bắt buộc (transaction):**
-1. Tìm `passes` theo `token`. Không thấy → `denied / PASS_NOT_FOUND`.
+1. Tìm `passes` theo `token` (nếu quét QR) hoặc theo `apartment_code` + `otp_hash` (nếu nhập OTP). Không thấy → `denied / PASS_NOT_FOUND` hoặc `WRONG_OTP`.
 2. Check `status = 'active'` và `now() BETWEEN valid_from AND valid_until` và `use_count < max_uses`.
 3. Nếu hợp lệ: tăng `use_count += 1`, nếu `use_count >= max_uses` thì set `status = 'used'`.
 4. **Luôn** ghi 1 dòng vào `access_logs` (cả trường hợp granted lẫn denied) với `pass_id`, `security_id`, `scanned_token`, `result`, `deny_reason`, `scanned_at`.
 5. Race condition: 2 bảo an quét cùng lúc 1 mã `max_uses=1` → dùng `SELECT ... FOR UPDATE` hoặc điều kiện `UPDATE ... WHERE use_count < max_uses` để tránh double-grant.
 
-### 4.2. `GET /access/recent`
+### 4.3. `GET /access/recent`
 Danh sách "Lịch sử vào gần đây" hiển thị dưới khung quét mã của bảo an. Trả `access_logs` mới nhất (join `passes`, `visitors`), phân trang, mặc định 20 dòng gần nhất toàn chung cư (không lọc theo căn hộ, vì đây là góc nhìn bảo an).
 
 ---
@@ -347,7 +358,8 @@ Request: `{ "full_name": "...", "phone": "..." }` — cập nhật thông tin c�
 | GET | `/passes` | resident | dashboard-view |
 | GET | `/passes/{id}` | resident | info-modal |
 | POST | `/passes/{id}/revoke` | resident | dashboard-view *(Should Have)* |
-| POST | `/access/verify` | security | security-view |
+| POST | `/access/verify/qr` | security | security-view |
+| POST | `/access/verify/otp` | security | security-view |
 | GET | `/access/recent` | security | security-view |
 | GET | `/access-logs` | resident | history-view |
 | GET | `/access-logs/{id}` | resident | history-modal |

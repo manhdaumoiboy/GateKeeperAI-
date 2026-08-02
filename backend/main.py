@@ -12,6 +12,7 @@ from backend.core.enums import ErrorCode
 from backend.core.exceptions import AppException
 from backend.core.responses import error_response
 from backend.models import Base
+from backend.api.routers import auth
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,7 @@ async def global_exception_handler(request, exc: Exception):
 def health_check():
     return {"status": "ok", "version": settings.VERSION}
 
-# app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["auth"])
+app.include_router(auth.router, prefix=settings.API_V1_STR)
 # app.include_router(passes.router, prefix=f"{settings.API_V1_STR}/passes", tags=["passes"])
 # app.include_router(chat.router, prefix="/chat", tags=["chat"])
 
