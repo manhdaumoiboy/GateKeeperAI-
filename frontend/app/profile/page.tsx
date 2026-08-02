@@ -1,115 +1,94 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Navbar } from '@/components/ui/Navbar';
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+
+function Icon({ name, className = "size-5" }: { name: string; className?: string }) {
+  const paths: Record<string, React.ReactNode> = {
+    arrowLeft: <path d="m15 18-6-6 6-6M9 12h11" />,
+    camera: <><path d="M14.5 5 13 3h-2L9.5 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z" /><circle cx="12" cy="12" r="3" /></>,
+    user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+    shield: <path d="M12 3 5 6v5c0 4.6 3 8.4 7 10 4-1.6 7-5.4 7-10V6Zm-3 9 2 2 4-4" />,
+    lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></>,
+    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
+    plus: <path d="M12 5v14M5 12h14" />,
+    chevron: <path d="m9 18 6-6-6-6" />,
+    check: <><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" /><path d="m8.5 12 2.2 2.2 4.8-5" stroke="white" /></>,
+  };
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
+const householdMembers = [
+  { initials: "TH", name: "Nguyễn Thu Hà", detail: "Chủ hộ", current: true },
+  { initials: "VN", name: "Vũ Đình Nam", detail: "Đang hoạt động" },
+  { initials: "VM", name: "Vũ Minh Anh", detail: "Trẻ em • không QR" },
+];
 
 export default function ProfilePage() {
+  const router = useRouter();
+  const [saved, setSaved] = useState(false);
+
+  const saveProfile = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 2200);
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <Navbar variant="light" title="Tài khoản" showBackButton />
+    <main className="min-h-dvh bg-[#f8f9fa] text-[#182230]">
+      <header className="sticky top-0 z-10 grid h-[52px] grid-cols-3 items-center border-b border-[#dfe3e8] bg-white px-3 shadow-[0_1px_2px_rgba(15,23,42,.03)]">
+        <button onClick={() => router.back()} className="flex w-fit items-center gap-2 text-sm font-medium text-[#475467] transition hover:text-[#101828]" aria-label="Quay lại"><Icon name="arrowLeft" className="size-4" /> Quay lại</button>
+        <h1 className="text-center text-[15px] font-bold">Tài khoản</h1>
+      </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8">
-        
-        {/* Profile Header */}
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 mb-6 flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-6">
-          <div className="relative">
-            <div className="w-24 h-24 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-2xl font-bold">
-              TH
-            </div>
-            <button className="absolute bottom-0 right-0 w-8 h-8 bg-white border border-gray-200 rounded-full flex items-center justify-center text-gray-500 hover:text-slate-900 shadow-sm transition-colors">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
+      <div className="mx-auto w-full max-w-[864px] px-4 py-4 sm:py-5">
+        <section className="flex flex-col items-center rounded-[22px] border border-[#dfe3e8] bg-white px-6 py-6 shadow-sm sm:flex-row sm:gap-6">
+          <div className="relative shrink-0">
+            <div className="flex size-24 items-center justify-center rounded-full bg-[#dbeafe] text-[30px] font-bold text-[#245bd7]">TH</div>
+            <button className="absolute -bottom-0.5 -right-0.5 flex size-10 items-center justify-center rounded-full border border-[#dfe3e8] bg-white text-[#667085] shadow-sm hover:bg-slate-50" aria-label="Đổi ảnh đại diện"><Icon name="camera" className="size-4" /></button>
           </div>
-          
-          <div className="text-center sm:text-left mt-2">
-            <h2 className="text-xl font-bold text-slate-900 mb-2">Nguyễn Thu Hà</h2>
-            <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-800 text-white text-xs font-bold uppercase rounded-md tracking-wide">
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <span>Bảo an</span>
-            </span>
+          <div className="mt-4 text-center sm:mt-0 sm:text-left">
+            <h2 className="text-[26px] font-bold tracking-tight">Nguyễn Thu Hà</h2>
+            <p className="mt-1 text-[16px] text-[#667085]">Căn hộ A2-1508 <span aria-hidden="true">•</span> Phân khu Sapphire</p>
+            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#e9f9ef] px-3 py-1 text-xs font-bold text-[#15803d]"><Icon name="check" className="size-3.5" /> CHỦ HỘ</span>
           </div>
-        </div>
+        </section>
 
-        {/* Content Grids */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          {/* Left Column - Basic Info */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
-            <div className="flex items-center space-x-2 mb-6">
-              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-              <h3 className="text-base font-bold text-slate-900">Thông tin cơ bản</h3>
-            </div>
-
-            <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-2">Họ và tên</label>
-                <input 
-                  type="text" 
-                  defaultValue="Nguyễn Thu Hà"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50/50 text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-2">Số điện thoại</label>
-                <input 
-                  type="tel" 
-                  defaultValue="0901 234 567"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50/50 text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-2">Email</label>
-                <input 
-                  type="email" 
-                  defaultValue="thuha.nguyen@example.com"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50/50 text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-sm"
-                />
-              </div>
-
-              <button className="bg-[#1a1f2e] hover:bg-slate-800 text-white font-medium px-6 py-3 rounded-xl mt-4 transition-colors">
-                Lưu thay đổi
-              </button>
+        <div className="mt-6 grid items-start gap-6 md:grid-cols-2">
+          <section className="rounded-[22px] border border-[#dfe3e8] bg-white p-6 shadow-sm">
+            <div className="mb-6 flex items-center gap-2.5"><Icon name="user" className="size-5 text-[#98a2b3]" /><h2 className="text-lg font-bold">Thông tin cơ bản</h2></div>
+            <form onSubmit={saveProfile} className="space-y-4">
+              <label className="block text-xs font-semibold text-[#667085]">Họ và tên<input defaultValue="Nguyễn Thu Hà" className="mt-1.5 h-[43px] w-full rounded-lg border border-[#d5dae1] bg-[#f8f9fa] px-4 text-sm text-[#344054] outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15" /></label>
+              <label className="block text-xs font-semibold text-[#667085]">Số điện thoại<input type="tel" defaultValue="0901 234 567" className="mt-1.5 h-[43px] w-full rounded-lg border border-[#d5dae1] bg-[#f8f9fa] px-4 text-sm text-[#344054] outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15" /></label>
+              <label className="block text-xs font-semibold text-[#667085]">Email<input type="email" defaultValue="thuha.nguyen@example.com" className="mt-1.5 h-[43px] w-full rounded-lg border border-[#d5dae1] bg-[#f8f9fa] px-4 text-sm text-[#344054] outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15" /></label>
+              <button className="mt-1 h-11 rounded-lg bg-[#121827] px-5 text-sm font-bold text-white transition hover:bg-slate-800">Lưu thay đổi</button>
+              {saved && <span className="ml-3 text-sm font-medium text-green-700" role="status">Đã lưu thông tin</span>}
             </form>
-          </div>
+          </section>
 
-          {/* Right Column - Security */}
-          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
-            <div className="flex items-center space-x-2 mb-6">
-              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <h3 className="text-base font-bold text-slate-900">Bảo mật</h3>
-            </div>
-
-            <button className="w-full flex items-center justify-between p-4 rounded-xl border border-gray-100 bg-gray-50/30 hover:bg-gray-50 transition-colors text-left group">
-              <div className="flex items-center space-x-4">
-                <div className="w-10 h-10 bg-white border border-gray-200 rounded-full flex items-center justify-center text-gray-400 group-hover:text-slate-900 transition-colors">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Đổi mật khẩu</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Cập nhật 3 tháng trước</p>
-                </div>
-              </div>
-              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
+          <section className="rounded-[22px] border border-[#dfe3e8] bg-white p-6 shadow-sm">
+            <div className="mb-6 flex items-center gap-2.5"><Icon name="shield" className="size-5 text-[#98a2b3]" /><h2 className="text-lg font-bold">Bảo mật</h2></div>
+            <button className="flex w-full items-center gap-3 rounded-xl border border-[#e5e7eb] p-3 text-left transition hover:bg-slate-50">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#f2f4f7] text-[#667085]"><Icon name="lock" className="size-4" /></span>
+              <span className="min-w-0 flex-1"><strong className="block text-sm">Đổi mật khẩu</strong><span className="text-xs text-[#667085]">Cập nhật 3 tháng trước</span></span>
+              <Icon name="chevron" className="size-5 text-[#98a2b3]" />
             </button>
-          </div>
+          </section>
 
+          <section className="rounded-[22px] border border-[#dfe3e8] bg-white p-6 shadow-sm md:col-start-1">
+            <div className="mb-5 flex items-center gap-2.5"><Icon name="users" className="size-5 text-[#98a2b3]" /><h2 className="text-lg font-bold">Thành viên trong hộ</h2></div>
+            <div className="space-y-1.5">
+              {householdMembers.map((member) => (
+                <div key={member.name} className={`flex items-center gap-3 rounded-xl px-2.5 py-2 ${member.current ? "border border-[#e5e7eb] bg-[#f8f9fa]" : ""}`}>
+                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${member.current ? "bg-[#dbeafe] text-[#245bd7]" : "bg-[#eaecf0] text-[#475467]"}`}>{member.initials}</span>
+                  <span><strong className="text-sm">{member.name} {member.current && <em className="ml-1 not-italic text-green-600">(Bạn)</em>}</strong><span className="block text-xs text-[#667085]">{member.detail}</span></span>
+                </div>
+              ))}
+              <button className="mt-2 flex items-center gap-3 px-2.5 py-2 text-sm text-[#667085] hover:text-[#344054]"><span className="flex size-10 items-center justify-center rounded-full border-2 border-dashed border-[#cbd1da]"><Icon name="plus" /></span>Thêm thành viên</button>
+            </div>
+          </section>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
