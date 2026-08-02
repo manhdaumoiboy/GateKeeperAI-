@@ -20,10 +20,22 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     cors_origins: str = "http://localhost:3000"
 
-    # LLM
-    openai_api_key: str = ""
+    # LLM — OpenRouter (primary)
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     model_name: str = "gpt-4o-mini"
     llm_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+
+    # LLM — OpenAI (fallback)
+    openai_api_key: str = ""
+
+    # Agent conversation settings
+    max_conversation_history: int = 10
+    conversation_ttl_minutes: int = 30
+    max_valid_days: int = 30
+
+    # Timezone
+    timezone: str = "Asia/Ho_Chi_Minh"
 
     # Database
     database_url: str = "sqlite:///./data/app.db"

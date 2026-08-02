@@ -1,7 +1,14 @@
+"""FastAPI application entry point cho GateKeeper Agent.
+
+Requirements: 13.4, 14.6
+"""
+
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DatabaseError
 
 from src.api.routes import router
 from src.config import get_settings
@@ -17,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AI20K Agent",
-    description="AI Agent built with LangGraph",
+    description="GateKeeper AI Agent — quản lý pass khách chung cư",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -31,9 +38,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(router, prefix="/api/v1")
+# Include router (routes already have full /api/v1 prefix)
+app.include_router(router)
 
 
+# Root health endpoint for basic health check
 @app.get("/health")
 async def health():
-    return {"status": "ok", "env": settings.app_env}
+    """Basic health check — returns status ok."""
+    return {"status": "ok"}
+
+
+# Global exception handler: DatabaseError → 503
+@app.exception_handler(DatabaseError)
+async def database_error_handler(request: Request, exc: DatabaseError) -> JSONResponse:
+    """Catch SQLAlchemy DatabaseError globally → 503 Service Unavailable."""
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "service_unavailable"},
+    )
