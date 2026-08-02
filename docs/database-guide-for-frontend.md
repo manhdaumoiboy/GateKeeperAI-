@@ -94,6 +94,9 @@ families ──< family_members >── users
 | `id` | UUID | auto | |
 | `visitor_id` | UUID (FK) | ✅ | Pass thuộc khách nào |
 | `token_hash` | TEXT | ✅ | **FE không thấy.** FE nhận token thô từ API → sinh QR từ token thô đó |
+| `otp_hash` | TEXT | ✅ | **FE không thấy.** FE nhận OTP thô từ API → hiển thị số to cho cư dân |
+| `otp_failed_attempts` | INT | auto | Đếm lần nhập OTP sai (FE bảo an có thể hiện "còn X lần") |
+| `otp_locked_until` | TIMESTAMP | ⚪ | NULL hoặc thời điểm hết khoá. FE bảo an kiểm nếu muốn hiện "thử lại sau X phút" |
 | `status` | TEXT | ✅ | `active` / `used` / `revoked`. Hiển thị cho cư dân |
 | `valid_from` | TIMESTAMP | ✅ | Hiệu lực từ |
 | `valid_until` | TIMESTAMP | ✅ | Hết hạn. Hiển thị "còn X phút" |
@@ -102,8 +105,9 @@ families ──< family_members >── users
 | `created_by_agent` | BOOL | auto | Đánh dấu do AI tạo |
 | `created_at` | TIMESTAMP | auto | |
 
-> **Quan trọng:** QR code chứa `token` thô (chuỗi random). DB chỉ lưu hash
-> của token. Token thô chỉ trả về cho FE **một lần** lúc tạo. Nếu mất, tạo mới.
+> **Quan trọng:** QR code chứa `token` thô (chuỗi random). OTP là 6 chữ số.
+> DB chỉ lưu hash của cả hai. Token thô + OTP thô chỉ trả về FE **một lần** lúc tạo.
+> Một pass = một QR + một OTP, dùng chung use_count/valid_until.
 
 ### `access_logs`
 
@@ -113,6 +117,7 @@ families ──< family_members >── users
 | `pass_id` | UUID (FK) | ⚪ | NULL nếu mã quét không tồn tại |
 | `security_id` | UUID (FK) | ✅ | Bảo an nào quét (lấy từ session) |
 | `scanned_token` | TEXT | ✅ | Mã thực tế đã quét |
+| `method` | TEXT | ✅ | `'qr'` \| `'otp'` — FE hiển thị khách vào bằng cách nào |
 | `result` | TEXT | ✅ | `'granted'` hoặc `'denied'` |
 | `deny_reason` | TEXT | ⚪ | NULL khi granted; lý do khi denied: expired/not_found/used_up/revoked |
 | `scanned_at` | TIMESTAMP | auto | |
@@ -167,15 +172,33 @@ FE: dùng token thô → sinh QR code → hiển thị cho cư dân
 
 ```
 FE bảo an: camera quét QR → lấy token thô
-FE gửi:  { token }
+FE gửi:  POST /api/v1/verify/qr { token }
 BE xử lý:
   - hash token → tra passes theo token_hash
   - kiểm tra status, thời hạn, số lần dùng
-  - trả kết quả + ghi access_logs
+  - trả kết quả + ghi access_logs (method='qr')
 FE nhận: { result: 'granted'|'denied', deny_reason, visitor_info }
 FE hiển thị:
   - Granted → ✅ "Cho qua" + thông tin khách + căn hộ
   - Denied  → ❌ + lý do (hết hạn / mã sai / hết lượt...)
+```
+
+### 5b. Bảo an nhập tay (OTP — khách hết pin / không mạng)
+
+```
+FE bảo an: chuyển sang tab "Nhập mã" → 2 ô: mã căn hộ + OTP
+FE gửi:  POST /api/v1/verify/otp { apartment_code, otp }
+BE xử lý:
+  - kiểm tra otp_locked_until (nếu đang khoá → denied otp_locked)
+  - hash OTP → tra passes theo apartment_code + otp_hash
+  - sai → otp_failed_attempts++ (≥5 → khoá 15 phút)
+  - đúng → kiểm tra status/thời hạn/số lần như QR
+  - ghi access_logs (method='otp')
+FE nhận: { result: 'granted'|'denied', deny_reason, visitor_info }
+FE hiển thị:
+  - Granted → ✅ tương tự QR
+  - Denied (wrong_otp) → "Mã OTP không đúng"
+  - Denied (otp_locked) → "OTP tạm khoá, thử lại sau X phút"
 ```
 
 ### 6. Cư dân xem danh sách khách + QR
