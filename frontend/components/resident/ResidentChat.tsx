@@ -48,42 +48,89 @@ function QRCodeMock() {
   );
 }
 
+const PASS_ID = "VK-8829";
+const PASS_TITLE = "Mã vào cửa #VK-8829";
+const PASS_HOLDER = "Chị Huyền";
+const PASS_VALIDITY = "Hôm nay 20:00";
+const PASS_SHARE_TEXT = "Mã vào cửa #VK-8829 của Chị Huyền, hiệu lực hôm nay lúc 20:00.";
+const PASS_FILE_NAME = "VKeeper-VK-8829.svg";
+
+function getQrSvgString(): string | null {
+  const svg = document.getElementById("vkeeper-pass-qr");
+  if (!svg) return null;
+  // Clone để tránh mutate DOM và đảm bảo xmlns đúng cho file standalone
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  return new XMLSerializer().serializeToString(clone);
+}
+
+function downloadQrFile() {
+  const svgString = getQrSvgString();
+  if (!svgString) return;
+  const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = PASS_FILE_NAME;
+  // Phải append vào DOM trước khi click, nếu không một số trình duyệt sẽ không fire download
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  // Giải phóng URL sau một nhịp để trình duyệt kịp xử lý
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function sharePass() {
+  const svgString = getQrSvgString();
+  if (!svgString) return;
+
+  // Trường hợp tốt nhất: Web Share API + file đính kèm (mobile + một số desktop)
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    const file = new File([svgString], PASS_FILE_NAME, { type: "image/svg+xml" });
+    const nav = navigator as Navigator & {
+      canShare?: (data: ShareData) => boolean;
+    };
+    if (typeof nav.canShare === "function" && nav.canShare({ files: [file] })) {
+      navigator.share({
+        title: PASS_TITLE,
+        text: PASS_SHARE_TEXT,
+        files: [file],
+      }).catch(() => {
+        // User hủy hoặc lỗi → rơi xuống fallback download
+        downloadQrFile();
+      });
+      return;
+    }
+    // Fallback: share text only qua navigator.share
+    navigator.share({ title: PASS_TITLE, text: PASS_SHARE_TEXT }).catch(() => {
+      downloadQrFile();
+    });
+    return;
+  }
+
+  // Fallback cuối: tải file QR xuống. Clipboard bị hạn chế (cần HTTPS + user gesture),
+  // không đáng tin nên chọn download file cho an toàn.
+  downloadQrFile();
+}
+
 function PassCard() {
-  const downloadQr = () => {
-    const svg = document.getElementById("vkeeper-pass-qr");
-    if (!svg) return;
-    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "VKeeper-VK-8829.svg";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const sharePass = async () => {
-    const text = "Mã vào cửa #VK-8829 của Chị Huyền, hiệu lực hôm nay lúc 20:00.";
-    if (navigator.share) await navigator.share({ title: "VKeeper Pass", text });
-    else await navigator.clipboard.writeText(text);
-  };
-
   return (
     <article className="mt-6 w-full max-w-[520px] overflow-hidden rounded-[22px] border border-[#dde2e8] bg-white shadow-[0_1px_3px_rgba(15,23,42,.08)]">
       <header className="flex items-center gap-4 border-b border-[#eef0f3] px-7 py-6">
         <div className="flex size-[54px] shrink-0 items-center justify-center rounded-full bg-[#dbeafe] text-xl font-bold text-[#1769e8]">CH</div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[21px] font-bold text-[#101828]">Chị Huyền</h2>
-          <p className="text-[16px] text-[#667085]">0987 867 292 <span aria-hidden="true">•</span> Hôm nay 20:00</p>
+          <h2 className="text-[21px] font-bold text-[#101828]">{PASS_HOLDER}</h2>
+          <p className="text-[16px] text-[#667085]">0987 867 292 <span aria-hidden="true">•</span> {PASS_VALIDITY}</p>
         </div>
         <span className="rounded-md bg-[#dbeafe] px-3 py-2 text-xs font-bold text-[#1769e8]">HIỆU LỰC</span>
       </header>
       <div className="flex flex-col items-center px-7 pb-7 pt-8">
         <div className="rounded-2xl border border-[#dde2e8] bg-white p-3 shadow-sm"><QRCodeMock /></div>
         <span className="mt-4 text-xs font-bold tracking-wide text-[#98a2b3]">MÃ VÀO CỬA</span>
-        <strong className="mt-1 text-[27px] tracking-wide text-[#1f72ed]">#VK-8829</strong>
+        <strong className="mt-1 text-[27px] tracking-wide text-[#1f72ed]">#{PASS_ID}</strong>
         <div className="mt-10 grid w-full grid-cols-2 gap-3">
           <button onClick={sharePass} className="flex h-[68px] items-center justify-center gap-3 rounded-2xl border border-[#dde2e8] bg-white text-lg font-medium text-[#182230] transition hover:bg-slate-50"><Icon name="share" /> Chia sẻ</button>
-          <button onClick={downloadQr} className="flex h-[68px] items-center justify-center gap-3 rounded-2xl bg-[#2176e9] text-lg font-medium text-white transition hover:bg-[#1769d5]"><Icon name="download" /> Tải xuống</button>
+          <button onClick={downloadQrFile} className="flex h-[68px] items-center justify-center gap-3 rounded-2xl bg-[#2176e9] text-lg font-medium text-white transition hover:bg-[#1769d5]"><Icon name="download" /> Tải xuống</button>
         </div>
       </div>
     </article>
@@ -107,7 +154,7 @@ export function ResidentChat() {
         <div className="p-7 pb-5">
           <div className="flex h-16 items-center gap-3 rounded-2xl border border-[#dfe3e8] bg-white px-5 shadow-sm">
             <div className="flex size-7 items-center justify-center rounded-lg bg-[#101828] text-sm font-bold text-white">V</div>
-            <strong className="text-lg">VKeeper Agent</strong>
+            <strong className="text-lg text-[#101828]">VKeeper Agent</strong>
             <button className="ml-auto text-[#98a2b3] hover:text-slate-700" aria-label="Cuộc trò chuyện mới"><Icon name="edit" /></button>
             <button className="text-[#98a2b3] lg:hidden" aria-label="Đóng menu" onClick={() => setSidebarOpen(false)}><Icon name="close" /></button>
           </div>
